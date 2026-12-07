@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tạo báo giá</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#16202e;--mute:#5d6b7d;--line:#d9dfe6;--accent:#0b6e5f;--accent-ink:#fff;--warn:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#10161d;--card:#18212b;--ink:#e8edf2;--mute:#9aa8b8;--line:#2b3744;--accent:#3fb8a3;--accent-ink:#08201b;--warn:#ff8a7a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+header.bar h1{margin:0;font-size:18px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:500}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding:20px;max-width:1280px;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+fieldset{border:1px solid var(--line);border-radius:10px;background:var(--card);margin:0 0 16px;padding:14px 16px}
+legend{font-weight:700;padding:0 6px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-top:3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.irow{display:grid;grid-template-columns:2.4fr .7fr 1.2fr .8fr auto;gap:6px;align-items:end;margin-bottom:6px}
+.irow.head{font-size:12px;color:var(--mute);align-items:end}
+.irow input{margin-top:0}
+.x{padding:6px 10px;color:var(--warn)}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+#alert{color:var(--warn);font-size:13px;min-height:18px;margin-top:6px}
+/* Preview (the document the customer sees) */
+.paper{background:#fff;color:#16202e;border:1px solid var(--line);border-radius:10px;padding:28px;position:sticky;top:12px;font-size:13px}
+.paper h2{margin:0 0 2px;font-size:20px}
+.paper .co{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #0b6e5f;padding-bottom:10px;margin-bottom:14px;color:#445}
+.paper table{width:100%;border-collapse:collapse;margin:12px 0}
+.paper th,.paper td{border-bottom:1px solid #dde3ea;padding:6px 8px;text-align:left}
+.paper th{background:#eef3f2}
+.paper .r{text-align:right;white-space:nowrap}
+.paper .tot td{font-weight:700;border-bottom:0}
+.paper .big td{font-size:15px;color:#0b6e5f}
+.paper pre{white-space:pre-wrap;font:inherit;margin:4px 0 0}
+@media print{
+  body{background:#fff}header.bar,.form{display:none}
+  main{display:block;padding:0}
+  .paper{border:0;position:static;padding:0}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Tạo báo giá</h1>
+  <div class="btns">
+    <button id="reset">Làm mới</button>
+    <button id="xlsx">Tải Excel</button>
+    <button id="pdf" class="primary">Lưu PDF</button>
+  </div>
+</header>
+
+<main>
+  <section class="form">
+    <fieldset><legend>Khách hàng</legend>
+      <div class="g2">
+        <label>Tên khách hàng *<input id="khTen"></label>
+        <label>Tên viết tắt (đặt tên file) *<input id="khViet"></label>
+        <label>Ngày báo giá<input id="ngay" type="date"></label>
+        <label>Hiệu lực (ngày)<input id="hieuLuc" type="number" min="1"></label>
+      </div>
+      <label>Người liên hệ · điện thoại · email<input id="khLienHe"></label>
+    </fieldset>
+
+    <fieldset><legend>Hạng mục</legend>
+      <div class="irow head"><span>Tên (chọn từ gợi ý hoặc tự nhập)</span><span>SL</span><span>Đơn giá (đ)</span><span>Giảm %</span><span></span></div>
+      <div id="items"></div>
+      <datalist id="catalog"></datalist>
+      <button id="addItem" type="button">Thêm hạng mục</button>
+    </fieldset>
+
+    <fieldset><legend>Phí một lần và thuế</legend>
+      <div class="g2">
+        <label>Tên khoản phí<input id="mlTen"></label>
+        <label>Số tiền (đ)<input id="mlTien" type="number" min="0"></label>
+        <label>VAT (%)<input id="vat" type="number" min="0" step="0.5"></label>
+        <label>Trần giảm giá nội bộ (%)<input id="tran" type="number" min="0"></label>
+      </div>
+      <div id="alert" role="status"></div>
+    </fieldset>
+
+    <fieldset><legend>Điều kiện và thanh toán</legend>
+      <label>Ghi chú gửi khách<textarea id="ghiChu" rows="3"></textarea></label>
+      <div class="g2">
+        <label>Tên tài khoản<input id="bkTen"></label>
+        <label>Số tài khoản<input id="bkSo"></label>
+        <label>Ngân hàng<input id="bkNH"></label>
+        <label>Nội dung chuyển khoản<input id="bkND"></label>
+      </div>
+      <p class="hint">Dữ liệu được lưu tự động trên trình duyệt này.</p>
+    </fieldset>
+  </section>
+
+  <section>
+    <div class="paper" id="paper"></div>
+  </section>
+</main>
+
+<script>
+/* ============ 1. CẤU HÌNH: sửa phần này cho doanh nghiệp của bạn ============ */
+const CONFIG = {
+  company: { name: "Công ty của bạn", address: "Địa chỉ công ty", phone: "0900 000 000", email: "sales@congty.vn" },
+  seller:  { name: "Nguyễn Văn A", title: "Nhân viên kinh doanh" },
+  vat: 8,            // % VAT mặc định
+  validDays: 30,     // số ngày hiệu lực mặc định
+  discountCap: 20,   // trần giảm giá nội bộ (%)
+  bank: { owner: "CÔNG TY CỦA BẠN", number: "0000000000", bank: "Tên ngân hàng" },
+  notes: "Báo giá đã bao gồm VAT. Giá có thể thay đổi sau thời hạn hiệu lực.",
+  catalog: [   // bảng giá niêm yết
+    { name: "Dịch vụ A (gói tháng)", price: 500000 },
+    { name: "Dịch vụ B (gói tháng)", price: 300000 },
+    { name: "Thiết bị C", price: 1200000 }
+  ]
+};
+
+/* ============ 2. TIỆN ÍCH ============ */
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat("vi-VN").format(Math.round(n || 0)) + " đ";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+const dmy = iso => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+function addDays(iso, n) { const d = new Date(iso); d.setDate(d.getDate() + (+n || 0)); return d.toISOString().slice(0, 10); }
+const KEY = "baogia-draft-v1";
+
+/* ============ 3. TRẠNG THÁI VÀ LƯU NHÁP ============ */
+function defaults() {
+  return {
+    khTen: "", khViet: "", khLienHe: "", ngay: today(), hieuLuc: CONFIG.validDays,
+    mlTen: "Phí khởi tạo", mlTien: 0, vat: CONFIG.vat, tran: CONFIG.discountCap,
+    ghiChu: CONFIG.notes, bkTen: CONFIG.bank.owner, bkSo: CONFIG.bank.number, bkNH: CONFIG.bank.bank, bkND: "",
+    items: [{ name: CONFIG.catalog[0].name, qty: 1, price: CONFIG.catalog[0].price, disc: 0 }]
+  };
+}
+let S = defaults();
+const FIELDS = ["khTen","khViet","khLienHe","ngay","hieuLuc","mlTen","mlTien","vat","tran","ghiChu","bkTen","bkSo","bkNH","bkND"];
+
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) S = { ...defaults(), ...JSON.parse(raw) }; } catch (e) {}
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ============ 4. LOGIC TÍNH GIÁ (không đụng giao diện) ============ */
+function calc(s) {
+  const lines = s.items.map(it => {
+    const gross = (+it.qty || 0) * (+it.price || 0);
+    const disc = gross * (+it.disc || 0) / 100;
+    return { ...it, gross, disc, net: gross - disc };
+  });
+  const sw = lines.reduce((a, l) => a + l.net, 0);
+  const gross = lines.reduce((a, l) => a + l.gross, 0);
+  const disc = lines.reduce((a, l) => a + l.disc, 0);
+  const oneTime = +s.mlTien || 0;
+  const before = sw + oneTime;
+  const vat = before * (+s.vat || 0) / 100;
+  const discPct = gross ? disc / gross * 100 : 0;
+  return { lines, gross, disc, discPct, oneTime, before, vat, total: before + vat };
+}
+
+/* ============ 5. GIAO DIỆN ============ */
+function renderItems() {
+  $("items").innerHTML = S.items.map((it, i) => `
+    <div class="irow" data-i="${i}">
+      <input list="catalog" class="n" value="${esc(it.name)}" aria-label="Tên hạng mục">
+      <input class="q" type="number" min="0" value="${esc(it.qty)}" aria-label="Số lượng">
+      <input class="p" type="number" min="0" value="${esc(it.price)}" aria-label="Đơn giá">
+      <input class="d" type="number" min="0" max="100" value="${esc(it.disc)}" aria-label="Giảm giá phần trăm">
+      <button class="x" type="button" aria-label="Xóa hạng mục">Xóa</button>
+    </div>`).join("");
+}
+
+function renderPaper() {
+  const c = calc(S);
+  const end = S.ngay ? dmy(addDays(S.ngay, S.hieuLuc)) : "";
+  $("paper").innerHTML = `
+    <div class="co"><div><strong>${esc(CONFIG.company.name)}</strong><br>${esc(CONFIG.company.address)}</div>
+      <div class="r">${esc(CONFIG.company.phone)}<br>${esc(CONFIG.company.email)}</div></div>
+    <h2>Báo giá</h2>
+    <div>Kính gửi: <strong>${esc(S.khTen) || "(chưa nhập tên khách hàng)"}</strong></div>
+    <div>Liên hệ: ${esc(S.khLienHe)}</div>
+    <div>Ngày báo giá: ${S.ngay ? dmy(S.ngay) : ""} · Hiệu lực đến: ${end}</div>
+    <table>
+      <tr><th>#</th><th>Hạng mục</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">Giảm %</th><th class="r">Thành tiền</th></tr>
+      ${c.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td class="r">${esc(l.qty)}</td>
+        <td class="r">${money(l.price)}</td><td class="r">${esc(l.disc || 0)}</td><td class="r">${money(l.net)}</td></tr>`).join("")}
+      ${c.oneTime ? `<tr><td></td><td>${esc(S.mlTen)}</td><td class="r">1</td><td class="r">${money(c.oneTime)}</td><td class="r">0</td><td class="r">${money(c.oneTime)}</td></tr>` : ""}
+      <tr class="tot"><td colspan="5" class="r">Cộng trước VAT</td><td class="r">${money(c.before)}</td></tr>
+      <tr class="tot"><td colspan="5" class="r">VAT ${esc(S.vat)}%</td><td class="r">${money(c.vat)}</td></tr>
+      <tr class="tot big"><td colspan="5" class="r">Tổng thanh toán</td><td class="r">${money(c.total)}</td></tr>
+    </table>
+    ${c.disc ? `<div>Quý khách tiết kiệm: <strong>${money(c.disc)}</strong></div>` : ""}
+    <p><strong>Ghi chú</strong><pre>${esc(S.ghiChu)}</pre></p>
+    <p><strong>Thanh toán</strong><br>${esc(S.bkTen)} · ${esc(S.bkSo)} · ${esc(S.bkNH)}<br>Nội dung: ${esc(S.bkND || ("Thanh toan bao gia " + S.khViet))}</p>
+    <p>${esc(CONFIG.seller.name)} · ${esc(CONFIG.seller.title)}</p>`;
+  // kiểm tra chính sách
+  $("alert").textContent = c.discPct > (+S.tran || 0)
+    ? `Giảm giá ${c.discPct.toFixed(1)}% vượt trần nội bộ ${S.tran}%. Cần cấp trên duyệt.` : "";
+}
+
+function refresh() { renderPaper(); save(); }
+
+/* ============ 6. SỰ KIỆN ============ */
+function fillForm() { FIELDS.forEach(k => { $(k).value = S[k]; }); }
+
+FIELDS.forEach(k => $(k).addEventListener("input", e => { S[k] = e.target.value; refresh(); }));
+
+$("items").addEventListener("input", e => {
+  const row = e.target.closest(".irow"); if (!row) return;
+  const it = S.items[+row.dataset.i];
+  it.name = row.querySelector(".n").value;
+  it.qty = row.querySelector(".q").value;
+  it.price = row.querySelector(".p").value;
+  it.disc = row.querySelector(".d").value;
+  if (e.target.classList.contains("n")) {            // chọn từ bảng giá thì tự điền đơn giá
+    const found = CONFIG.catalog.find(c => c.name === it.name);
+    if (found) { it.price = found.price; row.querySelector(".p").value = found.price; }
+  }
+  refresh();
+});
+$("items").addEventListener("click", e => {
+  if (!e.target.classList.contains("x")) return;
+  S.items.splice(+e.target.closest(".irow").dataset.i, 1);
+  renderItems(); refresh();
+});
+$("addItem").onclick = () => { S.items.push({ name: "", qty: 1, price: 0, disc: 0 }); renderItems(); refresh(); };
+$("reset").onclick = () => { if (confirm("Xóa toàn bộ dữ liệu đang nhập?")) { S = defaults(); fillForm(); renderItems(); refresh(); } };
+
+function valid() {
+  if (!S.khTen.trim() || !S.khViet.trim()) { alert("Nhập tên khách hàng và tên viết tắt trước khi xuất file."); return false; }
+  return true;
+}
+$("pdf").onclick = () => {
+  if (!valid()) return;
+  const old = document.title;
+  document.title = `BaoGia_${S.khViet}_${S.ngay}`;   // tên file PDF lấy từ title
+  window.print();
+  document.title = old;
+};
+$("xlsx").onclick = () => {
+  if (!valid()) return;
+  if (typeof XLSX === "undefined") { alert("Chưa tải được thư viện Excel. Kiểm tra kết nối mạng."); return; }
+  const c = calc(S);
+  const aoa = [
+    [CONFIG.company.name], ["BÁO GIÁ"], ["Khách hàng", S.khTen], ["Liên hệ", S.khLienHe],
+    ["Ngày", S.ngay ? dmy(S.ngay) : "", "Hiệu lực đến", S.ngay ? dmy(addDays(S.ngay, S.hieuLuc)) : ""], [],
+    ["#", "Hạng mục", "SL", "Đơn giá", "Giảm %", "Thành tiền"],
+    ...c.lines.map((l, i) => [i + 1, l.name, +l.qty, +l.price, +l.disc, Math.round(l.net)])
+  ];
+  if (c.oneTime) aoa.push(["", S.mlTen, 1, c.oneTime, 0, c.oneTime]);
+  aoa.push([], ["", "", "", "", "Cộng trước VAT", Math.round(c.before)],
+    ["", "", "", "", `VAT ${S.vat}%`, Math.round(c.vat)],
+    ["", "", "", "", "Tổng thanh toán", Math.round(c.total)], [],
+    ["Ghi chú", S.ghiChu], ["Thanh toán", `${S.bkTen} - ${S.bkSo} - ${S.bkNH}`]);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [{ wch: 6 }, { wch: 38 }, { wch: 8 }, { wch: 16 }, { wch: 16 }, { wch: 18 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Báo giá");
+  XLSX.writeFile(wb, `BaoGia_${S.khViet}_${S.ngay}.xlsx`);
+};
+
+/* ============ 7. KHỞI ĐỘNG ============ */
+$("catalog").innerHTML = CONFIG.catalog.map(c => `<option value="${esc(c.name)}">`).join("");
+load(); fillForm(); renderItems(); refresh();
+</script>
+</body>
+</html>
